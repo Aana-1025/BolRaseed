@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5ef">
+  <meta name="description" content="BolRaseed is a voice-first agreement and payment record for piece-rate work.">
+  <title>BolRaseed · The Voice Handshake</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a href="#main" class="skip-link" data-copy="skip">Skip to main content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="brand">
+        <img src="/mark.svg" alt="" width="44" height="44">
+        <div><strong>BolRaseed</strong><span data-copy="product">The Voice Handshake</span></div>
+      </div>
+      <label class="language">
+        <span data-copy="language">Spoken language</span>
+        <select id="locale">
+          <option value="en-IN">English / Hinglish</option>
+          <option value="hi-IN">हिन्दी / Hinglish</option>
+        </select>
+      </label>
+    </div>
+  </header>
+  <main id="main" class="shell">
+    <section id="welcome" class="welcome">
+      <div class="welcome-content">
+        <p class="eyebrow" data-copy="audience">For piece-rate workers and contractors</p>
+        <h1 data-copy="hero">Two voices.<br>One agreement.</h1>
+        <p class="hero-description" data-copy="heroBody">Say the job, quantity and rate in your own words. Compare what each person heard before starting work, then track what’s owed.</p>
+        <button class="button primary" id="start" data-copy="start">Start demo</button>
+        <p class="demo-note" data-copy="synthetic">Use fictional details. You’ll switch between both demo roles on this device.</p>
+      </div>
+      <section class="welcome-aside" aria-labelledby="welcome-steps">
+        <h2 id="welcome-steps" data-copy="how">How the handshake works</h2>
+        <ol class="welcome-steps">
+          <li><span aria-hidden="true">1</span><div><strong data-copy="stepSay">Say the terms separately</strong><p data-copy="stepSayBody">Each participant explains the job in their own words.</p></div></li>
+          <li><span aria-hidden="true">2</span><div><strong data-copy="stepCompare">Compare and agree</strong><p data-copy="stepCompareBody">Resolve any differences before both approve a receipt.</p></div></li>
+          <li><span aria-hidden="true">3</span><div><strong data-copy="stepTrack">Track the balance</strong><p data-copy="stepTrackBody">Acknowledge deliveries and payments. Ask what’s still due.</p></div></li>
+        </ol>
+        <details class="privacy" id="privacy">
+          <summary data-copy="privacyLabel">Microphone and privacy</summary>
+          <p data-copy="privacyBody">BolRaseed asks before turning on the microphone. Your browser may send audio to its speech service. BolRaseed saves verified details and does not store your audio or full transcript.</p>
+          <p data-copy="fallbackBody">You can also enter a transcript without the microphone.</p>
+          <p id="welcomeCapability"></p>
+        </details>
+      </section>
+    </section>
+    <div id="workspace" hidden>
+      <div class="role-bar">
+        <div><span class="eyebrow" data-copy="demo">Demo workspace</span><p data-copy="switchHelp">Pass the device before switching roles.</p></div>
+        <div class="role-switch" id="roleSwitch" role="group" aria-labelledby="role-label">
+          <span id="role-label" class="visually-hidden" data-copy="roleLabel">Participant role</span>
+          <button type="button" data-role="contractor" aria-pressed="true" data-copy="contractor">Contractor</button>
+          <button type="button" data-role="worker" aria-pressed="false" data-copy="worker">Worker</button>
+        </div>
+      </div>
+      <div class="workspace-grid">
+        <section class="stage" id="stage" aria-labelledby="stageTitle">
+          <div class="stage-heading">
+            <span class="status-chip" id="stageBadge"></span>
+            <span id="version" class="version"></span>
+            <h1 id="stageTitle" tabindex="-1"></h1>
+            <p id="prompt" class="prompt"></p>
+          </div>
+          <div id="stageContent"></div>
+          <div id="draftContent" aria-live="polite"></div>
+          <section id="voicePanel" class="voice-panel" aria-labelledby="voiceLabel">
+            <div class="voice-main">
+              <button type="button" class="mic" id="mic" aria-labelledby="voiceLabel">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.75" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"/></svg>
+              </button>
+              <div class="voice-labels">
+                <p id="voiceLabel" class="voice-title" data-copy="tap">Tap to speak</p>
+                <p id="voiceStatus" class="voice-status" role="status"></p>
+              </div>
+              <button type="button" class="button secondary replay" id="replay" data-copy="replay">Listen again</button>
+            </div>
+            <p id="liveTranscript" class="live-transcript" hidden></p>
+            <button type="button" class="button link-button transcript-toggle" id="transcriptToggle" aria-expanded="false" aria-controls="transcriptForm" data-copy="openTranscript">Enter a transcript instead</button>
+            <form id="transcriptForm" hidden>
+              <label for="transcript" data-copy="transcriptLabel">Transcript mode · microphone off</label>
+              <textarea id="transcript" rows="2" maxlength="500" required></textarea>
+              <button type="submit" class="button secondary" id="submitTranscript" data-copy="submitTranscript">Send transcript</button>
+            </form>
+          </section>
+          <div id="recordContent"></div>
+        </section>
+        <aside class="journey" aria-labelledby="journey-label">
+          <h2 id="journey-label" data-copy="journey">Your work journey</h2>
+          <ol id="steps"></ol>
+          <button type="button" class="button link-button" id="reset" data-copy="newDemo">Start a new demo</button>
+        </aside>
+      </div>
+    </div>
+    <p id="notice" class="notice" role="alert" hidden></p>
+  </main>
+  <dialog id="consent" aria-labelledby="consentTitle">
+    <h2 id="consentTitle" data-copy="consentTitle">Use your microphone?</h2>
+    <p data-copy="privacyBody">BolRaseed asks before turning on the microphone. Your browser may send audio to its speech service. BolRaseed saves verified details and does not store your audio or full transcript.</p>
+    <form method="dialog" class="button-row">
+      <button class="button secondary" value="skip" data-copy="notNow">Not now</button>
+      <button class="button primary" value="allow" data-copy="consentAllow">Allow and speak</button>
+    </form>
+  </dialog>
+  <dialog id="resetDialog" aria-labelledby="resetTitle">
+    <h2 id="resetTitle" data-copy="resetTitle">Start a new demo?</h2>
+    <p data-copy="resetBody">This tab will switch to a fresh workspace. Existing records stay in the local store.</p>
+    <form method="dialog" class="button-row">
+      <button class="button secondary" value="skip" data-copy="notNow">Not now</button>
+      <button class="button primary" value="new" data-copy="newDemo">Start a new demo</button>
+    </form>
+  </dialog>
+  <footer class="site-footer shell">
+    <span data-copy="tagline">Speak. Understand. Agree. Earn.</span>
+    <span data-copy="credit">Team Pink Pasta · India Runs on Voice</span>
+  </footer>
+</body>
+</html>

@@ -29,13 +29,14 @@ test('accepts decimal, spoken fractions expressed as paise, and Indian number sc
   ]) assert.deepEqual(statement(input).fields, { workType: 'stitching', quantity: 37, ratePaise: 1250 }, input);
   assert.equal(statement('ek hazaar do sau bees packing pieces rate 7').fields.quantity, 1220);
   assert.equal(statement('1,00,000 pieces packing rate 5').fields.quantity, 100000);
-  assert.equal(statement('50 packing pieces rate 80 paise').fields.ratePaise, 80);
+  assert.equal(statement('50 packing pieces rate 80 paise.').fields.ratePaise, 80);
 });
 
 test('refuses to infer rates, choose conflicting values, infer work type, or round away precision', () => {
   assert.deepEqual(statement('100 pieces embroidery, total 800 rupees').missing, ['ratePaise']);
   assert.deepEqual(statement('100 pieces embroidery at 800 rupees').missing, ['ratePaise']);
   assert.deepEqual(statement('100 pieces embroidery rate 8 or 80 rupees').ambiguities, ['ratePaise']);
+  assert.deepEqual(statement('100 pieces embroidery rate maybe 8 rupees').ambiguities, ['ratePaise']);
   assert.deepEqual(statement('100 pieces embroidery rate 8, total 1000 rupees').ambiguities, ['ratePaise']);
   assert.deepEqual(statement('100 pieces stitching or embroidery rate 8').ambiguities, ['workType']);
   assert.deepEqual(statement('100 pieces rate 8').missing, ['workType']);
@@ -58,6 +59,7 @@ test('delivery, payment and speech intents preserve explicit values', () => {
   }
   for (const input of ['0 rupees', '-7 rupees', '4.001 rupees']) assert.deepEqual(extract('payment', input).invalid, ['amountPaise']);
   assert.deepEqual(extract('payment', '400 or 500 rupees').ambiguities, ['amountPaise']);
+  assert.deepEqual(extract('payment', 'I did not receive 720 rupees').invalid, ['amountPaise']);
   assert.equal(intent('हाँ।'), 'yes');
   assert.equal(intent('yes maybe'), 'statement');
   assert.equal(intent('Mere kitne paise baaki hain?'), 'balance');

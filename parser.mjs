@@ -37,7 +37,7 @@ for (const [value, words] of Object.entries({
 })) for (const word of words.split(' ')) wordValues.set(word.normalize('NFC'), Number(value));
 
 const scales = new Map([
-  ['hundred', 100], ['sau', 100], ['so', 100], ['सौ', 100],
+  ['hundred', 100], ['sau', 100], ['सौ', 100],
   ['thousand', 1000], ['hazar', 1000], ['hazaar', 1000], ['हजार', 1000], ['हज़ार', 1000],
   ['lakh', 100000], ['lac', 100000], ['लाख', 100000]
 ]);
@@ -110,10 +110,10 @@ function convertNumbers(text) {
 }
 
 export function normalize(raw) {
-  const text = raw.toLowerCase().normalize('NFKC')
+  const text = raw.trim().replace(/[.!?।]+$/u, '').toLowerCase().normalize('NFKC')
     .replace(/[०-९]/g, digit => String(digit.charCodeAt(0) - 0x966))
     .replace(/(\d),(?=\d{2,3}(?:,|\.|\s|$))/g, '$1')
-    .replace(/(\d)\.(?=\D|$)/g, '$1')
+    .replace(/(\d)\.(?=\s|$)/g, '$1')
     .replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1 or ')
     .replace(/(?<=\p{L})-(?=\p{L})/gu, ' ')
     .replace(/[-–—−]\s*(?=\d|\p{L})/gu, ' minus ')
@@ -154,9 +154,11 @@ function moneyNumbers(text) {
   return values;
 }
 
-function assign(result, field, values, validate) {
+const uncertainty = /\b(?:about|around|maybe|roughly|approximately|approx|lagbhag|karib|kareeb|shayad)\b|लगभग|करीब|क़रीब|शायद/u;
+
+function assign(result, field, values, validate, scope = '') {
   const distinct = unique(values);
-  if (distinct.length > 1) {
+  if (distinct.length > 1 || distinct.length === 1 && uncertainty.test(scope)) {
     result.ambiguities.push(field);
     return;
   }
@@ -190,8 +192,8 @@ function parseTerms(text, result) {
   if (currencyWithoutRate) {
     quantityText = [...quantityText.matchAll(new RegExp(`(${numberPattern}) pieces`, 'gu'))].map(match => match[1]).join(' ');
   }
-  assign(result, 'quantity', numbers(quantityText), value => count(value) || null);
-  assign(result, 'ratePaise', moneyNumbers(rateText), paise);
+  assign(result, 'quantity', numbers(quantityText), value => count(value) || null, quantityText);
+  assign(result, 'ratePaise', moneyNumbers(rateText), paise, rateText);
   const totalParts = text.split(totalMarker).slice(1);
   if (totalParts.length && result.fields.quantity && result.fields.ratePaise) {
     const supplied = unique(moneyNumbers(totalParts.join(' '))).map(paise);
@@ -236,16 +238,20 @@ export const slots = Object.freeze({
 export function extract(task, raw, slot) {
   const text = normalize(raw);
   const result = { fields: {}, missing: [], ambiguities: [], invalid: [] };
+  if (task === 'payment' && /\b(?:not|never|unpaid|haven't|didn't|nahi|nahin)\b|नहीं|नही/u.test(text)) {
+    result.invalid.push('amountPaise');
+    return result;
+  }
   if (slot) {
     if (slot === 'workType') {
       assign(result, slot, Object.entries(workNames).filter(([, pattern]) => pattern.test(text)).map(([name]) => name), value => value);
     } else {
       const money = slot === 'ratePaise' || slot === 'amountPaise';
       const values = money ? moneyNumbers(text.replace(unitMarker, '').trim()) : numbers(text);
-      assign(result, slot, values, money ? paise : value => slot === 'quantity' || slot === 'delivered' ? count(value) || null : count(value));
+      assign(result, slot, values, money ? paise : value => slot === 'quantity' || slot === 'delivered' ? count(value) || null : count(value), text);
     }
   } else if (task === 'statement') parseTerms(text, result);
   else if (task === 'delivery') parseDelivery(text, result);
-  else if (task === 'payment') assign(result, 'amountPaise', moneyNumbers(text.replace(/\s+(?:mile|mila|received|मिले|मिला)$/u, '')), paise);
+  else if (task === 'payment') assign(result, 'amountPaise', moneyNumbers(text.replace(/\s+(?:mile|mila|received|मिले|मिला)$/u, '')), paise, text);
   return result;
 }

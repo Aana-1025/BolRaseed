@@ -286,3 +286,23 @@ test('mocked browser speech events enforce turn-taking and send stored amounts t
   await speak('Mere kitne paise baaki hain?');
   await hear('Confirmed earnings. 768 rupees. Confirmed payments. 720 rupees. Outstanding earnings. 48 rupees.');
 });
+
+test('a lost confirmation response lets the participant retry without duplicating the save', async ({ page, appURL }) => {
+  await page.goto(appURL);
+  await page.getByRole('button', { name: 'Start demo', exact: true }).click();
+  await page.getByRole('button', { name: 'Enter a transcript instead' }).click();
+  await enter(page, agreement);
+  let firstCommit;
+  await page.route('**/api/commit', async route => {
+    firstCommit = await (await route.fetch()).json();
+    await route.abort('failed');
+  }, { times: 1 });
+  await confirm(page);
+  await expect(page.getByRole('alert')).toContainText('The request didn’t finish');
+  expect(firstCommit.replayed).toBe(false);
+  expect(firstCommit.state.revision).toBe(1);
+  const retried = page.waitForResponse(response => response.url().endsWith('/api/commit'));
+  await confirm(page);
+  await title(page, 'Pass the device to the worker');
+  expect(await (await retried).json()).toMatchObject({ replayed: true, state: { revision: 1 } });
+});

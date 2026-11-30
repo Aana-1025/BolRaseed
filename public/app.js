@@ -109,6 +109,10 @@ function redraw() {
   if (state) {
     renderStage(state, locale);
     renderDraft(draft, correction, locale);
+  } else {
+    for (const id of ['stageTitle', 'prompt', 'stageContent', 'draftContent', 'recordContent']) {
+      $(id).replaceChildren();
+    }
   }
   updateVoice();
 }

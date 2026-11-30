@@ -14,7 +14,10 @@ const test = base.extend({
     await once(server, 'listening');
     try { await use(`http://127.0.0.1:${server.address().port}`); }
     finally {
-      await new Promise(resolve => server.close(resolve));
+      await new Promise((resolve, reject) => {
+        server.close(error => error ? reject(error) : resolve());
+        server.closeAllConnections();
+      });
       await rm(directory, { recursive: true, force: true });
     }
   }
@@ -336,6 +339,8 @@ test('a failed transcript request keeps the entry, and leaving clears access fro
   const exit = page.getByRole('dialog', { name: 'Leave this workspace?' });
   await exit.getByRole('button', { name: 'Leave workspace' }).click();
   await title(page, 'Two voices. One agreement.');
+  await expect(page.locator('#stageContent')).toBeEmpty();
+  await expect(page.locator('#recordContent')).toBeEmpty();
   await page.reload();
   await title(page, 'Two voices. One agreement.');
 });

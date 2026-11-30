@@ -1,0 +1,11 @@
+services:
+  bolraseed:
+    build: .
+    ports:
+      - "${BOLRASEED_HOST_PORT:-3000}:3000"
+    volumes:
+      - bolraseed-data:/data
+    init: true
+
+volumes:
+  bolraseed-data:

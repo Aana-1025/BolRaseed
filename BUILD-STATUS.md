@@ -2,11 +2,12 @@
 
 - Workspace inspection found the complete blueprint and no source, tests, configuration or Git history. Node 22.22.2, npm 11.4.1 and Git 2.45.1 are available.
 - GitHub returned public visibility, default branch main, size zero, and no advertised refs. Local main and origin are configured.
-- The public Round 2 dashboard mentions a Docker template. Its download and authenticated requirements are unverified. The supplied brief provides the keyless public repository requirement.
+- The team supplied the authenticated Round 2 code brief. It requires a public repository, the exact docker-compose.yml filename, a published app port, keyless startup, and .env.example when settings are used. Packaging covers these points.
 - Architecture uses native Node HTTP and browser JavaScript, deterministic extraction, integer paise and a serialized atomic local store.
 - The parser, versioned agreement and transaction engine, role-filtered API and persistence are implemented. All 11 unit/API tests passed on Windows with localhost networking enabled. The intentional store-failure test verified that failed writes are not reported as saved.
-- Next milestone is the voice UI and end-to-end verification. Remaining release work includes screenshots, documentation, Docker and GitHub publication.
-- No baseline tests existed. The first local milestone is the domain and server implementation.
+- The voice UI, role-specific locale, transcript fallback and receipt replay are implemented. Four Chrome tests passed. Actual microphone and audio remain a separate target-device check. Desktop and mobile screenshots are in docs/screenshots.
+- Docker Desktop Linux engine 29.7.2 passed image build, service health, main-page HTTP, API write and persistence after restart.
+- Local domain checkpoint is 611a5a4. Clean checkout verification and GitHub publication follow the release documentation commit.
 
 ## Requirements traceability
 

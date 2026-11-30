@@ -37,6 +37,10 @@ test('refuses to infer rates, choose conflicting values, infer work type, or rou
   assert.deepEqual(statement('100 pieces embroidery at 800 rupees').missing, ['ratePaise']);
   assert.deepEqual(statement('100 pieces embroidery rate 8 or 80 rupees').ambiguities, ['ratePaise']);
   assert.deepEqual(statement('100 pieces embroidery rate maybe 8 rupees').ambiguities, ['ratePaise']);
+  const repeatedUnit = statement('100 embroidery pieces at ₹8 per piece or ₹10 per piece');
+  assert.deepEqual(repeatedUnit.fields, { workType: 'embroidery', quantity: 100 });
+  assert.deepEqual(repeatedUnit.ambiguities, ['ratePaise']);
+  assert.deepEqual(statement('100 embroidery pieces at about ₹8 per piece').ambiguities, ['ratePaise']);
   assert.deepEqual(statement('100 pieces embroidery rate 8, total 1000 rupees').ambiguities, ['ratePaise']);
   assert.deepEqual(statement('100 pieces stitching or embroidery rate 8').ambiguities, ['workType']);
   assert.deepEqual(statement('100 pieces rate 8').missing, ['workType']);
@@ -54,6 +58,7 @@ test('delivery, payment and speech intents preserve explicit values', () => {
     assert.deepEqual(extract('delivery', input).fields, { delivered: 100, accepted: 96, rejected: 4 });
   }
   assert.deepEqual(extract('delivery', 'delivered 37, accepted 37').missing, ['rejected']);
+  assert.deepEqual(extract('delivery', 'delivered about 100, accepted 96, rejected 4').ambiguities, ['delivered']);
   for (const input of ['720 rupaye mile.', 'seven hundred and twenty rupees received', 'सात सौ बीस रुपये मिले']) {
     assert.equal(extract('payment', input).fields.amountPaise, 72000);
   }

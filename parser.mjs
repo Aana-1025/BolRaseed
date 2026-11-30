@@ -174,16 +174,16 @@ function assign(result, field, values, validate, scope = '') {
 function parseTerms(text, result) {
   const scoped = text.split(totalMarker)[0];
   const parts = scoped.split(unitMarker);
+  const firstMarker = scoped.match(unitMarker)?.[0].trim();
   const work = Object.entries(workNames).filter(([, pattern]) => pattern.test(scoped)).map(([name]) => name);
   assign(result, 'workType', work, value => value);
   let quantityText = parts[0];
-  const trailingRate = parts.length > 1 &&
-    !numbers(parts.slice(1).join(' ')).length;
   let rateText = parts.slice(1).join(' ').trim();
-  if (trailingRate) {
-    const match = quantityText.match(new RegExp(`(?:${numberPattern} rupee(?: (?:and |aur |और )?${numberPattern} paise)?|rupee ${numberPattern}|${numberPattern} paise)\\s*$`, 'u'));
+  if (firstMarker === 'per pieces' || firstMarker === 'each') {
+    const moneySuffix = `(?:${numberPattern} rupee(?: (?:and |aur |और )?${numberPattern} paise)?|rupee ${numberPattern}|${numberPattern} paise)`;
+    const match = quantityText.match(new RegExp(`(?:(?:${uncertainty.source}) )?${moneySuffix}\\s*$`, 'u'));
     if (match) {
-      rateText = match[0].trim();
+      rateText = [match[0].trim(), rateText].filter(Boolean).join(' ');
       quantityText = quantityText.slice(0, match.index);
     }
   }
@@ -212,6 +212,7 @@ const deliveryLabels = {
 
 function parseDelivery(text, result) {
   const values = { delivered: [], accepted: [], rejected: [] };
+  const scope = { delivered: [], accepted: [], rejected: [] };
   const labels = Object.entries(deliveryLabels).flatMap(([field, pattern]) =>
     [...text.matchAll(pattern)].map(match => ({ field, start: match.index, end: match.index + match[0].length })))
     .sort((left, right) => left.start - right.start);
@@ -222,10 +223,11 @@ function parseDelivery(text, result) {
         ? text.slice(label.end, labels[index + 1]?.start)
         : text.slice(labels[index - 1]?.end ?? 0, label.start);
       values[label.field].push(...numbers(adjacent));
+      scope[label.field].push(adjacent);
     }
   }
   for (const [field, candidates] of Object.entries(values)) {
-    assign(result, field, candidates, value => field === 'delivered' ? count(value) || null : count(value));
+    assign(result, field, candidates, value => field === 'delivered' ? count(value) || null : count(value), scope[field].join(' '));
   }
 }
 

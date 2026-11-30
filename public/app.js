@@ -1,7 +1,7 @@
 import { intent } from './commands.js';
 import { copy, hindi } from './language.js';
 import { speechProvider } from './voice.js';
-import { copyPage, renderStage, renderDraft, sayBalance, sayDraft, sayReceipt, sayStage } from './view.js';
+import { copyPage, renderStage, renderDraft, stageCopy, sayBalance, sayDraft, sayReceipt, sayStatement, sayStage } from './view.js';
 
 const $ = id => document.getElementById(id);
 const voice = speechProvider();
@@ -21,7 +21,7 @@ let draft;
 let correction;
 let selectedTask;
 let transcriptMode = false;
-let consent = false;
+const microphoneConsent = new Set();
 let busy = false;
 let voiceMode = 'ready';
 let recovery;
@@ -70,11 +70,13 @@ function updateVoice() {
     state.actions.some(action => action !== 'decline') || state.role === 'contractor' || state.stage === 'restatement'
   ));
   $('voicePanel').hidden = !showVoice;
+  $('voicePanel').parentElement.dataset.voice = String(showVoice);
   $('mic').dataset.mode = voiceMode;
   $('mic').disabled = !voice.available() || busy || transcriptMode || voiceMode === 'playing';
   $('voiceLabel').textContent = takingSpeech ? tr(voiceMode) : tr('tap');
   $('voiceStatus').textContent = recovery ? tr(recovery) : !voice.available() ? tr('unsupported') :
     transcriptMode && voiceMode === 'ready' ? tr('transcriptLabel') : tr(voiceMode);
+  $('voiceStatus').dataset.recovery = String(Boolean(recovery));
   $('replay').disabled = busy || takingSpeech;
   $('replay').textContent = tr(voiceMode === 'playing' ? 'pause' : 'replay');
   $('transcriptToggle').disabled = busy;
@@ -84,6 +86,7 @@ function updateVoice() {
   $('submitTranscript').disabled = busy || voiceMode === 'playing';
   $('start').disabled = busy;
   $('reset').disabled = busy;
+  $('leave').disabled = busy;
   $('locale').disabled = busy;
   for (const button of roleButtons) {
     button.disabled = busy;
@@ -171,6 +174,7 @@ async function openWorkspace() {
     const initialLanguage = locale;
     clearTurn();
     transcriptMode = false;
+    microphoneConsent.clear();
     tokens = result.tokens;
     state = result.state;
     role = state.role;
@@ -217,7 +221,7 @@ async function preview(task, text, spoken = false, metadata = {}) {
     correction = undefined;
     draft = result;
     renderDraft(draft, correction, locale);
-    showReadback(sayDraft(draft, correction, locale), spoken || consent);
+    showReadback(sayDraft(draft, correction, locale), spoken || microphoneConsent.has(role));
   });
 }
 
@@ -231,7 +235,7 @@ async function confirm(value = 'yes', spoken = false) {
     state = result.state;
     redraw();
     $('stageTitle').focus();
-    showReadback(sayStage(state, locale), spoken || consent);
+    showReadback(sayStage(state, locale), spoken || microphoneConsent.has(role));
   });
 }
 
@@ -239,6 +243,7 @@ function cancelDraft() {
   const oldTask = draft?.task;
   clearTurn();
   if (oldTask && dataTasks.includes(oldTask) && taskAllowed(oldTask)) selectedTask = oldTask;
+  $('prompt').textContent = selectedTask && selectedTask !== 'statement' ? tr(selectedTask + 'Ask') : stageCopy(state, locale).prompt;
   renderDraft(draft, correction, locale);
   updateVoice();
 }
@@ -248,14 +253,28 @@ function selectRecord(task, spoken) {
   selectedTask = task;
   const prompt = tr(task + 'Ask');
   $('prompt').textContent = prompt;
-  showReadback(prompt, spoken || consent);
+  showReadback(prompt, spoken || microphoneConsent.has(role));
 }
 
 function chooseCorrection(spoken) {
   if (!draft || !dataTasks.includes(draft.task)) return notice(tr('unavailable'));
   correction = { choose: true };
   renderDraft(draft, correction, locale);
-  showReadback(tr('chooseField'), spoken || consent);
+  showReadback(tr('chooseField'), spoken || microphoneConsent.has(role));
+}
+
+function readOwnStatement() {
+  const statement = state.statements[role];
+  if (!state.comparison || !statement) return notice(tr('unavailable'));
+  showReadback(sayStatement(statement, locale), true);
+}
+
+function askToLeave() {
+  voice.abort();
+  voice.cancel();
+  mode('ready');
+  $('leaveDialog').returnValue = '';
+  $('leaveDialog').showModal();
 }
 
 async function consume(text, spoken = false, metadata = {}) {
@@ -272,6 +291,8 @@ async function consume(text, spoken = false, metadata = {}) {
   }
   uncertainCount = 0;
   if (command === 'repeat' || command === 'help') return showReadback(readback || sayStage(state, locale), true);
+  if (command === 'ownStatement') return readOwnStatement();
+  if (command === 'leave') return askToLeave();
   if (command === 'cancel' || command === 'decline' && draft) {
     return cancelDraft();
   }
@@ -372,14 +393,30 @@ $('reset').addEventListener('click', () => {
 $('resetDialog').addEventListener('close', () => {
   if ($('resetDialog').returnValue === 'new') void openWorkspace();
 });
+$('leave').addEventListener('click', askToLeave);
+$('leaveDialog').addEventListener('close', () => {
+  if ($('leaveDialog').returnValue !== 'leave') return;
+  clearNotice();
+  clearTurn();
+  tokens = undefined;
+  state = undefined;
+  role = 'contractor';
+  locale = preferred[role];
+  transcriptMode = false;
+  microphoneConsent.clear();
+  saveSession();
+  copyPage(locale);
+  redraw();
+  $('start').focus();
+});
 $('mic').addEventListener('click', () => {
-  if (consent) return listen();
+  if (microphoneConsent.has(role)) return listen();
   $('consent').returnValue = '';
   $('consent').showModal();
 });
 $('consent').addEventListener('close', () => {
   if ($('consent').returnValue !== 'allow') return;
-  consent = true;
+  microphoneConsent.add(role);
   listen();
 });
 $('replay').addEventListener('click', () => {
@@ -390,24 +427,26 @@ $('replay').addEventListener('click', () => {
   showReadback(readback || sayStage(state, locale), true);
 });
 $('transcriptToggle').addEventListener('click', () => toggleTranscript(!transcriptMode));
-$('transcriptForm').addEventListener('submit', event => {
+$('transcriptForm').addEventListener('submit', async event => {
   event.preventDefault();
   const words = $('transcript').value;
-  $('transcript').value = '';
-  void consume(words);
+  await consume(words);
+  if ($('notice').hidden && $('transcript').value === words) $('transcript').value = '';
 });
 $('stage').addEventListener('click', event => {
   const target = event.target.closest('[data-action]');
   if (!target) return;
   const { action, value } = target.dataset;
   clearNotice();
-  if (action === 'confirm') void confirm();
+  if (action === 'handoff') void switchRole(value);
+  else if (action === 'listenStatement') readOwnStatement();
+  else if (action === 'confirm') void confirm();
   else if (action === 'correct') chooseCorrection(false);
   else if (action === 'cancel' || action === 'restate') cancelDraft();
   else if (action === 'slot') {
     correction = { slot: value };
     renderDraft(draft, correction, locale);
-    showReadback(sayDraft(draft, correction, locale), consent);
+    showReadback(sayDraft(draft, correction, locale), microphoneConsent.has(role));
   } else if (action === 'delivery' || action === 'payment') selectRecord(action, false);
   else if (action === 'listenReceipt') showReadback(sayReceipt(state.receipt, locale), true);
   else void preview(action);

@@ -55,6 +55,7 @@ test('desktop transcript flow proves independent restatement, correction and rec
   await capture(page, 'welcome-desktop');
   await page.getByRole('button', { name: 'Start demo', exact: true }).click();
   await title(page, 'Describe the work');
+  await capture(page, 'proposal-desktop');
   await page.getByRole('button', { name: 'Enter a transcript instead' }).click();
   await enter(page, '100 pieces embroidery, rate 8 or 80 rupees.');
   const draft = page.locator('#draftContent');
@@ -65,13 +66,20 @@ test('desktop transcript flow proves independent restatement, correction and rec
   await expect(draft.getByText('₹8', { exact: true })).toBeVisible();
   await confirm(page);
   await title(page, 'Pass the device to the worker');
-  await role(page, 'Worker');
+  await page.getByRole('button', { name: 'Continue as worker' }).click();
   await title(page, 'Say it in your own words');
   await expect(page.locator('#stage')).not.toContainText('₹8');
   await expect(page.locator('#stage')).not.toContainText('100');
   await expect(page.locator('#transcript')).toBeEmpty();
   await page.getByRole('button', { name: 'Hide transcript entry' }).click();
   await capture(page, 'restatement-desktop');
+  await page.setViewportSize({ width: 360, height: 760 });
+  await fit(page);
+  const mic = await page.locator('#mic').boundingBox();
+  expect(mic.y).toBeGreaterThanOrEqual(0);
+  expect(mic.y + mic.height).toBeLessThanOrEqual(760);
+  await capture(page, 'restatement-mobile');
+  await page.setViewportSize({ width: 1280, height: 960 });
   await page.getByRole('button', { name: 'Enter a transcript instead' }).click();
   await enter(page, 'yes');
   await expect(page.getByRole('alert')).toContainText('Say the requested details');
@@ -113,7 +121,9 @@ test('desktop transcript flow proves independent restatement, correction and rec
   await page.getByRole('button', { name: 'Approve agreement' }).click();
   await confirm(page);
   await expect(page.getByRole('heading', { name: 'Shared receipt' })).toBeVisible();
-  await role(page, 'Worker');
+  await title(page, 'Your receipt is ready');
+  await capture(page, 'receipt-desktop');
+  await page.getByRole('button', { name: 'Continue as worker' }).click();
   await enter(page, '100 pieces diye, 96 accept hue aur 4 reject hue.');
   await confirm(page);
   await expect(page.locator('.balance-card')).toContainText('₹0');
@@ -249,7 +259,11 @@ test('mocked browser speech events enforce turn-taking and send stored amounts t
   await speak('yes');
   await hear('Pass the device to the worker');
   await role(page, 'Worker');
-  await speak(agreement);
+  await page.getByRole('button', { name: 'Tap to speak' }).click();
+  await expect(page.getByRole('dialog', { name: 'Use your microphone?' })).toBeVisible();
+  expect(await page.evaluate(() => window.testSpeech.recognition)).toBeNull();
+  await page.getByRole('button', { name: 'Allow and speak' }).click();
+  await recognised(agreement);
   await hear('8 rupees');
   await speak('yes');
   await hear('Approve the same agreement');
@@ -305,4 +319,23 @@ test('a lost confirmation response lets the participant retry without duplicatin
   await confirm(page);
   await title(page, 'Pass the device to the worker');
   expect(await (await retried).json()).toMatchObject({ replayed: true, state: { revision: 1 } });
+});
+
+test('a failed transcript request keeps the entry, and leaving clears access from the tab', async ({ page, appURL }) => {
+  await page.goto(appURL);
+  await page.getByRole('button', { name: 'Start demo', exact: true }).click();
+  await page.getByRole('button', { name: 'Enter a transcript instead' }).click();
+  await page.route('**/api/preview', route => route.abort('failed'), { times: 1 });
+  await enter(page, agreement);
+  await expect(page.getByRole('alert')).toContainText('The request didn’t finish');
+  await expect(page.locator('#transcript')).toHaveValue(agreement);
+  await page.getByRole('button', { name: 'Send transcript' }).click();
+  await confirm(page);
+  await title(page, 'Pass the device to the worker');
+  await page.getByRole('button', { name: 'Leave workspace' }).click();
+  const exit = page.getByRole('dialog', { name: 'Leave this workspace?' });
+  await exit.getByRole('button', { name: 'Leave workspace' }).click();
+  await title(page, 'Two voices. One agreement.');
+  await page.reload();
+  await title(page, 'Two voices. One agreement.');
 });

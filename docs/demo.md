@@ -2,6 +2,8 @@
 
 Use fictional details. Start the app from the [Quick start](../README.md#quick-start). Open it in Chrome with sound enabled. Test the microphone and playback before recording. Hand the device to the other participant at each role switch.
 
+Use **Continue as worker** or **Continue as contractor** when the next turn is called out. Each role gets a microphone consent prompt on first use.
+
 ## Main flow
 
 | Step | Speaker | Say and verify |

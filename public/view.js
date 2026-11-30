@@ -21,7 +21,7 @@ export function copyPage(locale) {
     const text = copy(item.dataset.copy, locale);
     if (item.dataset.copy === 'hero') {
       const [first, second] = text.split('\n');
-      item.replaceChildren(first, document.createElement('br'), second);
+      item.replaceChildren(first, document.createElement('br'), element('em', second));
     } else item.textContent = text;
   }
 }
@@ -29,17 +29,19 @@ export function copyPage(locale) {
 export function stageCopy(state, locale) {
   const worker = state.role === 'worker';
   const steps = {
-    proposal: [0, 'phase1', worker ? 'roleWaitTitle' : 'proposalTitle', worker ? 'roleWaitPrompt' : 'proposalPrompt'],
-    restatement: [1, 'phase2', worker ? 'restatementTitle' : 'passTitle', worker ? 'restatementPrompt' : 'passPrompt'],
+    proposal: [0, 'contractorTurn', worker ? 'roleWaitTitle' : 'proposalTitle', worker ? 'roleWaitPrompt' : 'proposalPrompt'],
+    restatement: [1, worker ? 'privateRestatement' : 'statementSaved', worker ? 'restatementTitle' : 'passTitle', worker ? 'restatementPrompt' : 'passPrompt'],
     mismatch: [2, 'mismatch', 'mismatchTitle', 'mismatchPrompt', 'warning'],
     approval: [2, 'match', 'approvalTitle', 'approvalPrompt'],
-    ledger: [3, 'agreed', 'ledgerTitle', worker ? 'ledgerWorker' : 'ledgerContractor'],
+    ledger: [3, 'agreed', firstReceipt(state) ? 'receiptReady' : 'ledgerTitle', worker ? 'ledgerWorker' : 'ledgerContractor'],
     acknowledgment: [3, 'pending', 'acknowledgmentTitle', worker ? 'acknowledgmentWorker' : 'acknowledgmentContractor', 'warning'],
     declined: [null, 'declined', 'declinedTitle', 'declinedPrompt', 'danger']
   };
   const [step, badge, title, prompt, tone] = steps[state.stage];
   return { step, badge: copy(badge, locale), title: copy(title, locale), prompt: copy(prompt, locale), tone };
 }
+
+const firstReceipt = state => state.stage === 'ledger' && state.receipt && !state.transactions.length;
 
 function valueText(field, value, locale, spoken = false) {
   if (field === 'workType') return copy('work' + value[0].toUpperCase() + value.slice(1), locale);
@@ -82,16 +84,32 @@ function date(timestamp, locale) {
 
 function comparison(state, locale) {
   const table = element('div', undefined, 'compare');
+  table.setAttribute('role', 'table');
+  table.setAttribute('aria-label', copy('phase3', locale));
+  const header = element('div', undefined, 'comparison-row comparison-head');
+  header.setAttribute('role', 'row');
+  const term = element('div', copy('term', locale), 'comparison-field');
+  term.setAttribute('role', 'columnheader');
+  header.append(term);
+  for (const role of participants) {
+    const heading = element('div', copy(role, locale));
+    heading.setAttribute('role', 'columnheader');
+    header.append(heading);
+  }
+  table.append(header);
   for (const key of [...fields.statement, 'total']) {
     const marked = state.comparison.differences.includes(key);
     const row = element('div', undefined, 'comparison-row' + (marked ? ' marked' : ''));
+    row.setAttribute('role', 'row');
     const field = element('div', copy(key, locale), 'comparison-field');
+    field.setAttribute('role', 'rowheader');
     if (marked) field.append(element('span', copy('different', locale), 'field-note'));
     row.append(field);
     for (const role of participants) {
       const cell = element('div', undefined, 'comparison-cell');
+      cell.setAttribute('role', 'cell');
       const value = key === 'total' ? state.comparison.totals[role] : state.statements[role].terms[key];
-      cell.append(element('span', copy(role, locale)), element('strong', valueText(key, value, locale)));
+      cell.append(element('strong', valueText(key, value, locale)));
       row.append(cell);
     }
     table.append(row);
@@ -111,7 +129,7 @@ function approval(state, locale) {
 }
 
 function ledger(state, locale) {
-  const { balance } = state;
+  const { balance, receipt } = state;
   const fragment = document.createDocumentFragment();
   const summary = element('section', undefined, 'balance-card');
   summary.append(
@@ -126,6 +144,8 @@ function ledger(state, locale) {
   if (balance.awaitingInspection) {
     summary.append(element('p', `${copy('inspection', locale)} · ${whole(balance.awaitingInspection, locale)}`));
   }
+  const formula = `${whole(balance.accepted, locale)} × ${money(receipt.terms.ratePaise, locale)} = ${money(balance.earnedPaise, locale)}`;
+  summary.append(element('p', balance.accepted ? `${copy('calculation', locale)} · ${formula}` : copy('noConfirmedEarnings', locale), 'balance-equation'));
   fragment.append(summary);
   if (balance.pending) {
     const { kind, values } = balance.pending;
@@ -135,6 +155,7 @@ function ledger(state, locale) {
     if (kind === 'payment' && values.amountPaise > balance.outstandingPaise) {
       box.append(element('p', copy('exceeded', locale), 'callout warning'));
     }
+    if (state.role === 'worker') box.append(handoff('contractor', locale));
     fragment.append(box);
   }
   fragment.append(controls(state, locale, ['delivery', 'payment', 'acknowledge', 'withdraw', 'decline', 'balance']));
@@ -171,6 +192,25 @@ function controls(state, locale, keys) {
   return buttons(...actions.map((key, index) => button(copy(key, locale), key, key === 'decline' ? 'decline' : index === 0 ? 'primary' : 'secondary')));
 }
 
+function handoff(role, locale) {
+  return buttons(button(copy(role === 'worker' ? 'continueWorker' : 'continueContractor', locale), 'handoff', 'primary', role));
+}
+
+function termGuide(locale) {
+  const guide = element('section', undefined, 'terms-guide');
+  const list = element('ul');
+  const markers = ['◇', '#', '₹'];
+  for (const [index, key] of fields.statement.entries()) {
+    const item = element('li');
+    const mark = element('span', markers[index], 'term-mark');
+    mark.setAttribute('aria-hidden', 'true');
+    item.append(mark, copy(key, locale));
+    list.append(item);
+  }
+  guide.append(element('h2', copy('whatToSay', locale)), list);
+  return guide;
+}
+
 export function renderStage(state, locale) {
   const { step, badge, title, prompt, tone } = stageCopy(state, locale);
   $('stageTitle').textContent = title;
@@ -178,6 +218,10 @@ export function renderStage(state, locale) {
   $('stageBadge').textContent = badge;
   $('stageBadge').className = 'status-chip' + (tone ? ' ' + tone : '');
   $('version').textContent = versionLabel(state.version, locale);
+  const voice = $('voicePanel');
+  const layout = voice.parentElement;
+  if (state.actions.includes('statement')) layout.prepend(voice);
+  else layout.append(voice);
   const list = $('steps');
   list.replaceChildren();
   for (let index = 0; index < 4; index++) {
@@ -185,7 +229,7 @@ export function renderStage(state, locale) {
     const completed = step !== null && index < step;
     const number = element('span', completed ? '✓' : String(index + 1), 'step-index');
     number.setAttribute('aria-hidden', 'true');
-    item.append(number, element('span', copy(`phase${index + 1}`, locale)));
+    item.append(number, element('span', copy(`phase${index + 1}`, locale), 'step-label'));
     if (step === index) item.setAttribute('aria-current', 'step');
     if (completed) item.classList.add('done');
     list.append(item);
@@ -194,25 +238,34 @@ export function renderStage(state, locale) {
   content.replaceChildren();
   const records = $('recordContent');
   records.replaceChildren();
-  if (state.receipt) {
+  if (firstReceipt(state)) {
+    content.append(receiptAndHistory(state, locale),
+      element('p', copy('noConfirmedEarnings', locale), 'receipt-meta'));
+    if (state.role === 'contractor') content.append(handoff('worker', locale));
+    else content.append(controls(state, locale, ['delivery', 'payment', 'balance']));
+  } else if (state.receipt) {
     content.append(ledger(state, locale));
     records.append(receiptAndHistory(state, locale));
   }
   else if (state.stage === 'mismatch') {
     const difference = element('div', undefined, 'difference');
     difference.append(element('strong', money(state.comparison.deltaPaise, locale)), element('span', copy('difference', locale)));
-    content.append(comparison(state, locale), difference, controls(state, locale, ['revise', 'decline']));
+    content.append(difference, comparison(state, locale), controls(state, locale, ['revise', 'decline']),
+      button(copy('hearOwn', locale), 'listenStatement', 'link-button'));
   } else if (state.stage === 'approval') {
     content.append(comparison(state, locale), approval(state, locale), element('p', copy('policy', locale), 'callout'));
-    if (!state.actions.includes('approve')) content.append(element('p', copy('proceedOther', locale), 'callout'));
+    if (!state.actions.includes('approve')) {
+      content.append(element('p', copy('proceedOther', locale), 'callout'), handoff(state.role === 'worker' ? 'contractor' : 'worker', locale));
+    }
     content.append(controls(state, locale, ['approve', 'revise', 'decline']));
   } else if (state.stage === 'restatement' && state.role === 'worker') {
-    content.append(element('p', copy('sealed', locale), 'callout'));
+    content.append(element('p', copy('sealed', locale), 'callout sealed'), termGuide(locale));
   } else if (state.stage === 'restatement' && state.statements.contractor) {
-    content.append(facts(valuesList(state.statements.contractor.terms, fields.statement, locale)),
-      controls(state, locale, ['revise', 'decline']));
+    content.append(handoff('worker', locale), controls(state, locale, ['revise', 'decline']));
   } else if (state.stage === 'proposal' && state.role === 'worker') {
-    content.append(controls(state, locale, ['decline']));
+    content.append(handoff('contractor', locale), controls(state, locale, ['decline']));
+  } else if (state.stage === 'proposal') {
+    content.append(termGuide(locale));
   }
   if (state.previousVersions.length) {
     const details = element('details', undefined, 'history');
@@ -242,12 +295,13 @@ export function renderDraft(draft, correction, locale) {
   const keys = draftKeys(draft);
   const values = valuesList(current, keys, locale);
   const issue = correction?.slot ?? draft.issue?.field;
-  box.append(element('h2', copy(issue ? 'clarify' : 'draft', locale)));
+  const heading = draft.task === 'approve' ? 'draftApproval' : draft.task === 'acknowledge' ? 'draftAcknowledgment' : 'draft';
+  box.append(element('h2', copy(issue ? 'clarify' : heading, locale)));
   if (values.length) box.append(facts(values));
   if (draft.fields.exceedsOutstanding) box.append(element('p', copy('exceeded', locale), 'callout warning'));
   if (issue) {
     if (draft.issue?.message && !hindi(locale)) box.append(element('p', draft.issue.message, 'callout warning'));
-    box.append(element('p', copy(issue + 'Ask', locale)));
+    box.append(element('p', copy(issue + 'Ask', locale), 'draft-question'));
   } else if (correction?.choose) {
     box.append(element('p', copy('chooseField', locale)));
     box.append(buttons(...keys.map(key => button(copy(key, locale), 'slot', 'secondary', key))));
@@ -283,8 +337,14 @@ export function sayBalance(balance, locale) {
   const parts = [
     ['earned', balance.earnedPaise], ['paid', balance.paidPaise], [due, balance.overpaidPaise || balance.outstandingPaise]
   ].map(([label, value]) => `${copy(label, locale)}. ${sayMoney(value, locale)}.`);
+  if (!balance.accepted) parts.unshift(copy('noConfirmedEarnings', locale));
   if (balance.pending) parts.push(copy('pending', locale) + '.');
   return parts.join(' ');
+}
+
+export function sayStatement(statement, locale) {
+  const parts = fields.statement.map(key => `${copy(key, locale)}. ${valueText(key, statement.terms[key], locale, true)}.`);
+  return [copy('ownStatement', locale) + '.', ...parts].join(' ');
 }
 
 export function sayReceipt(receipt, locale) {
@@ -305,6 +365,9 @@ export function sayStage(state, locale) {
     return [title + '.', ...terms, `${copy('total', locale)}. ${copy('contractor', locale)}. ${sayMoney(totals.contractor, locale)}. ${copy('worker', locale)}. ${sayMoney(totals.worker, locale)}.`,
       `${copy('difference', locale)}. ${sayMoney(deltaPaise, locale)}.`, prompt].join(' ');
   }
-  if (state.stage === 'ledger') return sayBalance(state.balance, locale) + ' ' + prompt;
+  if (state.stage === 'ledger') {
+    const heading = firstReceipt(state) ? `${title}. ` : '';
+    return heading + sayBalance(state.balance, locale) + ' ' + prompt;
+  }
   return `${title}. ${prompt}`;
 }

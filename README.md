@@ -36,7 +36,7 @@ For an uncertainty example, say “100 pieces embroidery, rate 8 or 80 rupees.�
 | --- | --- |
 | ![Desktop comparison showing ₹8 and ₹10 per piece, with a ₹200 potential earnings difference](docs/screenshots/mismatch-desktop.png) | ![Desktop balance showing ₹48 outstanding and confirmed earnings and payments](docs/screenshots/balance-desktop.png) |
 
-[Welcome](docs/screenshots/welcome-desktop.png) · [Private worker restatement](docs/screenshots/restatement-desktop.png) · [Mobile comparison](docs/screenshots/mismatch-mobile.png) · [Mobile balance](docs/screenshots/balance-mobile.png)
+[Welcome](docs/screenshots/welcome-desktop.png) · [Mobile worker restatement](docs/screenshots/restatement-mobile.png) · [Confirmed receipt](docs/screenshots/receipt-desktop.png) · [Mobile comparison](docs/screenshots/mismatch-mobile.png) · [Mobile balance](docs/screenshots/balance-mobile.png)
 
 ## What is implemented
 

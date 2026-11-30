@@ -35,5 +35,6 @@ jobs:
       - run: docker compose up --build --detach --wait
       - run: curl --retry 3 --fail --silent http://127.0.0.1:3000/health
       - run: curl --fail --silent http://127.0.0.1:3000/ | grep -F 'BolRaseed'
+      - run: docker compose logs --no-color bolraseed | grep -F 'Open BolRaseed in your browser at http://localhost:3000'
       - if: always()
         run: docker compose down

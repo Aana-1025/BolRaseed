@@ -10,6 +10,7 @@
 | Draft asks for one detail | Say only the requested field. For rate, say the amount for one piece. Use **Say it all again** to restart the draft from the full statement. |
 | A save timed out | Retry the same **Confirm** action. The server deduplicates the original preview ID even across restarts. Review the current state if the draft is stale. |
 | Docker reports no engine | Start Docker Desktop with Linux containers enabled. Run `docker compose up --build --detach --wait`. Verify `curl.exe -fsS http://127.0.0.1:3000/health` on Windows. |
+| Chrome shows ERR_ADDRESS_INVALID for 0.0.0.0 | Leave Docker running and open [http://localhost:3000](http://localhost:3000). If you set a custom Compose host port, use that port in the browser. |
 | Node and Compose both need a local port | Set `$env:BOLRASEED_HOST_PORT = '3001'` before running Compose. Open `http://127.0.0.1:3001`. |
 | Store cannot open or write | Check the data directory’s permissions and disk space. Defaults are `.data/workspaces.json` locally and `/data/workspaces.json` in Docker. You can set `BOLRASEED_DATA_FILE` to an alternate writable file. Back up a store before recovery. |
 

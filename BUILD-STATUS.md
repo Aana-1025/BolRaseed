@@ -9,6 +9,7 @@
 - Docker Desktop Linux engine 29.7.2 passed image build, service health, main-page HTTP, API write and persistence after restart.
 - Git milestones include domain commit 611a5a4, voice interface commit 8927b4f, and initial public release faa070c. GitHub main and the required files were verified publicly. The clean checkout served the app with no dependencies, .env or keys, and passed all 11 Node tests.
 - Remaining manual checks are physical microphone and audible playback on the target device, plus the separate recording, deck and submission. [GitHub Actions results](https://github.com/Aana-1025/BolRaseed/actions)
+- Windows Docker startup now prints the browser URL with localhost and Compose's published host port. The container CI job checks the default startup link.
 
 ## Requirements traceability
 

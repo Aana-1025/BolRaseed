@@ -275,5 +275,11 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const port = Number(process.env.PORT || 3000);
   const host = process.env.HOST || '127.0.0.1';
   const app = await createApp();
-  app.listen(port, host, () => console.log(`BolRaseed is ready on http://${host}:${app.address().port}`));
+  app.listen(port, host, () => {
+    const browserHost = host === '0.0.0.0' || host === '::'
+      ? 'localhost'
+      : host.includes(':') ? `[${host}]` : host;
+    const browserPort = process.env.BOLRASEED_PUBLISHED_PORT || app.address().port;
+    console.log(`Open BolRaseed in your browser at http://${browserHost}:${browserPort}`);
+  });
 }
